@@ -1,7 +1,11 @@
+from datetime import datetime, timezone
+
 from domain.demolitions_model import demolitions
 from domain.brick_stacks_model import brick_stacks
 from domain.rack_candidates_model import rack_candidates
 from domain.rack_merges_model import rack_merges
+from domain.rack_samples_model import rack_samples
+from domain.requisitions_model import brick_requisitions, brick_reservations
 
 FIXTURES = [
     (demolitions, [{'code': 'DEMO-K',
@@ -258,10 +262,41 @@ FIXTURES = [
   'member': 'BR-00',
   'pair': 'BR-06',
   'cluster_size': 5,
-  'token': 'c-seed'}]),
+  'token': 'c-seed'},
+ {'code': 'COMP-2',
+  'member': 'BR-01',
+  'pair': 'BR-07',
+  'cluster_size': 5,
+  'token': 'c-seed-2'}]),
     (rack_merges, [{'code': 'PACK-0',
   'candidate': 'COMP-1',
   'rack': 'X-7',
   'pieces': 36,
-  'operator_note': '备样教学架'}]),
+  'operator_note': '备样教学架'},
+ {'code': 'PACK-1',
+  'candidate': 'COMP-2',
+  'rack': 'K-17',
+  'pieces': 41,
+  'operator_note': '墙芯样垛'}]),
+    (rack_samples, [{'code': 'S-0',
+  'rack': 'X-7',
+  'good': 30,
+  'bad': 6,
+  'full': False,
+  'created_at': datetime(2026, 11, 20, 2, tzinfo=timezone.utc)},
+ {'code': 'S-1',
+  'rack': 'K-17',
+  'good': 28,
+  'bad': 12,
+  'full': False,
+  'created_at': datetime(2026, 11, 20, 2, tzinfo=timezone.utc)}]),
+    (brick_requisitions, [{'code': 'REQ-0',
+  'quantity': 20,
+  'operator': 'operator@demo.test',
+  'created_at': datetime(2026, 11, 20, 3, tzinfo=timezone.utc)}]),
+    (brick_reservations, [{'code': 'REQ-0-1',
+  'requisition': 'REQ-0',
+  'rack': 'X-7',
+  'quantity': 20,
+  'created_at': datetime(2026, 11, 20, 3, tzinfo=timezone.utc)}]),
 ]

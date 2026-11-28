@@ -10,6 +10,8 @@
 - 砖垛孔形实测 `brick_stacks`，字段为 `origin`（拆建凭单）、`length`（单砖长 mm）、`perforation`（孔隙比）、`wet`（含湿率 %）、`weighed`（水分复检）、`pieces`（砖数）、`merged`（已合垛）。模型约束位于 `backend/domain/brick_stacks_model.py`，规则位于 `brick_stacks_service.py`。
 - 货架分簇候选 `rack_candidates`，字段为 `member`（试配砖垛）、`pair`（同组砖垛）、`cluster_size`（同簇总垛数）、`token`（计算号）。模型约束位于 `backend/domain/rack_candidates_model.py`，规则位于 `rack_candidates_service.py`。
 - 合垛货架卡 `rack_merges`，字段为 `candidate`（参考候选）、`rack`（保全货架）、`pieces`（合计砖数）、`operator_note`（交接标签）。模型约束位于 `backend/domain/rack_merges_model.py`，规则位于 `rack_merges_service.py`。
+- 货架抽检 `rack_samples`，字段为 `rack`（货架号）、`good`/`bad`（好坏砖数）、`full`（整架实点）、`created_at`。模型守卫位于 `rack_samples_model.py`，好砖率估计在 `good_rate.py`。
+- 领料单 `brick_requisitions` 与留用明细 `brick_reservations`，字段为 `code`、`quantity`、`racks`、`operator`。留砖规则位于 `brick_stock_service.py`。
 
 团队为模拟的11 人保全砖材班，负责拆建回收物登记与合垛。
 
@@ -25,6 +27,7 @@
 4. 11:20 用 BIRCH 对同用途参考垛分簇。
 5. 13:00 湿度不足以放行，货架未占用。
 6. 15:10 复测湿度 3.6%，柜位 K-17 成功锁定两垛。
+7. 16:00 抽检 X-7 好坏砖数，登记领料单 REQ-1，按九成下限跨架留砖。
 
 ## 启动
 
@@ -54,6 +57,25 @@ Compose 运行 Nginx、Python FastAPI、独立 Redis 消费进程、SQL 数据�
 | 砖垛孔形实测 | `/brick_stacks` /brick_stacks/survey-stack，/brick_stacks/confirm-moisture | `frontend/src/pages/brick_stacks.js` |
 | 货架分簇候选 | `/rack_candidates` /rack_candidates/suggest-pair，/rack_candidates/record-candidate | `frontend/src/pages/rack_candidates.js` |
 | 合垛货架卡 | `/rack_merges` /rack_merges/pack-rack | `frontend/src/pages/rack_merges.js` |
+| 货架卡留砖接单 | `/brick_stock/availability` `/brick_stock/samples` `/brick_stock/requisitions` `/brick_stock/record-sample` `/brick_stock/reserve` | `frontend/src/pages/brick_stock.js`（页面 `#brick_stock`） |
+
+### 货架卡留砖与接单
+
+库员按好砖数接领料单，不为坏砖留额度。每张货架卡的可留好砖数按以下优先级得出：
+
+1. **整架实点**：点过的架直接用实点里的好砖数。
+2. **抽检估计**：用本架抽检的好坏砖数比例，并以其他货架的孔形（孔隙比）与湿度拟合好砖率先验，对整架取九成（10% 分位）预测下限，折成保守可留数。
+3. **算不出**：既无实点又无抽检的架返回“待实点”，不参与接单，须等整架实点。
+
+接单规则：
+
+- 额度在**接单入账时**按当时可留数计算，可用多架跨架凑单。
+- 补抽检使额度下调时，**已留的照认**，只在下调后的额度内停止接新单；已留超过新额度的架标记“超留停接”。
+- 同一领料单号重试**不重复占数**，直接返回已入账的留砖。
+- 两单并发抢同一架也不会超出可留数（接单时对所选货架加锁串行化）。
+- **跨架凑不齐就一块也不留**：整单原子入账，不足即拒绝，不写部分留砖。
+
+页面“货架卡”可录入抽检/整架实点、接领料单，并查询各架可留砖数与已留明细。
 
 SQL 实体与约束在 `backend/domain` 下维护。前端使用原生 ES modules。核心算子为 Birch。在孔隙比和砖长标准化空间逐批更新 BIRCH 子簇，返回当前同簇最邻近参考垛。
 
